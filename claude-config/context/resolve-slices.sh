@@ -12,9 +12,14 @@
 #      every ancestor), stopping BEFORE (not checking) $HOME and / themselves
 #      — so $HOME/.claude/context-local is never mistaken for a project root,
 #      it is tier 2 below. First ancestor with a hit wins.
-#   2. MACHINE-LOCAL tier — ~/.claude/context-local/<path>, the whole-machine
+#   2. MACHINE-LOCAL tier — <config>/context-local/<path>, the whole-machine
 #      overlay.
-#   3. SHARED tier — ~/.claude/context/<path>, the checked-in default.
+#   3. SHARED tier — <config>/context/<path>, the checked-in default.
+#
+# <config> is the folder this script lies in (its own directory's parent, links
+# resolved), never a path built from $HOME: on a desktop where ~/.claude is a
+# person's own, the company config is another folder and ~/.claude must not be
+# read at all (TOOL-472). Where the script lies in ~/.claude, <config> is ~/.claude.
 #
 # If none of the three exist, a warning goes to stderr
 # (`resolve-slices: missing <path>`) and that one slice is skipped — the run
@@ -37,8 +42,9 @@
 # Bash permission allowlist matcher — an arbitrary shell loop/conditional is
 # not something the matcher can safely auto-approve under default permission
 # mode — so persona content silently failed to inject. A single script
-# invocation, `bash ~/.claude/context/resolve-slices.sh <path1> <path2> ...`,
-# is one simple, allowlistable command instead.
+# invocation, `bash ${CLAUDE_SKILL_DIR}/../../context/resolve-slices.sh <path1>
+# <path2> ...`, is one simple command instead. Each skill allows it for itself in
+# `allowed-tools`, so no settings rule has to know where the config folder is.
 #
 # Called by BOTH:
 #   - repo-generated persona loader skills (tools/gen-persona-skills.sh output,
@@ -79,10 +85,16 @@ find_project_local() {
   return 1
 }
 
+config="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd -P)" || config=""
+if [ -z "$config" ]; then
+  printf 'resolve-slices: cannot find the config folder of %s\n' "${BASH_SOURCE[0]}" >&2
+  exit 0
+fi
+
 for path in "$@"; do
   project_path=""
-  local_path="$HOME/.claude/context-local/$path"
-  shared_path="$HOME/.claude/context/$path"
+  local_path="$config/context-local/$path"
+  shared_path="$config/context/$path"
   if project_path="$(find_project_local "$path")"; then
     cat "$project_path"
   elif [ -f "$local_path" ]; then

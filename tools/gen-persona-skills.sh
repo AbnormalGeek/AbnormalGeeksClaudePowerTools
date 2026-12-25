@@ -28,12 +28,17 @@
 # Overlay-aware loader body (BOTH modes): every slice a generated skill loads
 # is resolved at INVOCATION time (not generation time) by ONE call to the
 # shared helper script, claude-config/context/resolve-slices.sh, which checks
-# each argument's local-overlay copy (~/.claude/context-local/<path>) first
-# and falls back to the shared copy (~/.claude/context/<path>) — a private
+# each argument's local-overlay copy (context-local/<path>) first
+# and falls back to the shared copy (context/<path>), both in the config folder the script lies in — a private
 # override always wins, and a missing slice warns to stderr instead of
 # failing the whole load:
 #
-#   !`bash ~/.claude/context/resolve-slices.sh <slice1> <slice2> ...`
+#   !`bash ${CLAUDE_SKILL_DIR}/../../context/resolve-slices.sh <slice1> <slice2> ...`
+#
+# The path starts at the skill's own folder, so a generated skill works in any
+# config folder, also where that is not ~/.claude (TOOL-472). The skill allows
+# that one command for itself in `allowed-tools`. --local mode's --out must
+# therefore be the skills/ folder of a config folder.
 #
 # This is a deliberate simplification from an earlier version that inlined
 # the local-wins/shared-fallback logic as a `for`/`if` shell loop directly in
@@ -350,11 +355,12 @@ render_skill() {
 ---
 name: persona-${group}-${persona}
 description: Persona loader: ${group}/${persona} doctrine
+allowed-tools: Bash(bash \${CLAUDE_SKILL_DIR}/../../context/resolve-slices.sh *)
 ---
 ${marker}
 ${header}
 
-!\`bash ~/.claude/context/resolve-slices.sh ${slices}\`
+!\`bash \${CLAUDE_SKILL_DIR}/../../context/resolve-slices.sh ${slices}\`
 EOF
 }
 
