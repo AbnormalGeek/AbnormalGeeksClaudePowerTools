@@ -26,6 +26,10 @@
 # always continues and always exits 0, so one missing/renamed slice never
 # breaks the whole persona load.
 #
+# An absolute path or one with a `..` part is refused on stderr and skipped the
+# same way, before any tier is looked at: every loader skill may run this script
+# with any arguments, so it must not print files outside these folders.
+#
 # Why the project tier exists: a doctrine slice can be genuinely specific to
 # ONE repo (e.g. skills/unity/project-profile.md, which fills in one Unity
 # project's VCS/conventions/test landscape) rather than to the whole machine.
@@ -92,6 +96,12 @@ if [ -z "$config" ]; then
 fi
 
 for path in "$@"; do
+  case "/$path/" in
+    //* | */../*)
+      printf 'resolve-slices: refused %s (absolute or with a .. part)\n' "$path" >&2
+      continue
+      ;;
+  esac
   project_path=""
   local_path="$config/context-local/$path"
   shared_path="$config/context/$path"
